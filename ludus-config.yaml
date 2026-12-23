@@ -1,0 +1,46 @@
+---
+# Example Ludus range config using the haha150.windows_activate role.
+#
+# The role name must match what `ludus ansible roles list` shows - it differs
+# depending on how the role was added (Galaxy: haha150.windows_activate,
+# cloned dir: windows_activate).
+#
+# Deploy everything:            ludus range deploy
+# Deploy only this role:        ludus range deploy -t user-defined-roles --only-roles haha150.windows_activate
+#
+# All role variables are optional; see README.md for the full list.
+
+ludus:
+  - vm_name: "{{ range_id }}-win11-client"
+    hostname: win11-client
+    template: win11-24h2-enterprise-x64-template
+    vlan: 10
+    ip_last_octet: 20
+    ram_gb: 8
+    cpus: 4
+    windows:
+      sysprobe: true
+    roles:
+      - haha150.windows_activate
+    role_vars:
+      mas_activation_method: auto # auto | hwid | tsforge | kms
+      mas_skip_if_activated: true
+      mas_reboot: false
+
+  - vm_name: "{{ range_id }}-dc01"
+    hostname: dc01
+    template: win2022-server-x64-template
+    vlan: 10
+    ip_last_octet: 11
+    ram_gb: 8
+    cpus: 2
+    windows:
+      sysprobe: true
+    domain:
+      fqdn: acme.com
+      role: primary-dc
+    roles:
+      - haha150.windows_activate
+    role_vars:
+      mas_activation_method: tsforge # server-safe method, explicit
+      mas_reboot: true

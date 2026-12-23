@@ -1,0 +1,22 @@
+---
+# defaults file for windows_activate
+
+# MAS (Microsoft Activation Scripts) endpoint serving the All-In-One PowerShell wrapper.
+mas_script_url: https://get.activated.win
+
+# Activation method:
+#   auto     - HWID for Windows client (10/11), TSforge for Windows Server (recommended)
+#   hwid     - force HWID (client only, permanent digital license, needs internet)
+#   tsforge  - force TSforge (Windows + Server, permanent, offline capable)
+#   kms      - Online KMS (Windows Server 2012+ / client, 180-day with renewal task)
+mas_activation_method: auto
+
+# Skip activation entirely when the OS already reports a licensed state.
+mas_skip_if_activated: true
+
+# Reboot the host after successful activation (activation itself does not require it,
+# but some edge cases after edition change benefit from one).
+mas_reboot: false
+
+# Seconds to wait for the MAS run before giving up (large script, downloads payloads).
+mas_timeout: 900

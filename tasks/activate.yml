@@ -1,0 +1,53 @@
+---
+# Resolve the MAS switch and run activation unattended.
+# Any switch passed to the MAS wrapper skips its interactive menu.
+
+- name: Resolve MAS switch (auto mode)
+  ansible.builtin.set_fact:
+    mas_switch: >-
+      {{ 'HWID' if not windows_is_server else 'Z-Windows' }}
+  when: mas_activation_method == 'auto'
+
+- name: Resolve MAS switch (explicit mode)
+  ansible.builtin.set_fact:
+    mas_switch: "{{ {'hwid': 'HWID', 'tsforge': 'Z-Windows', 'kms': 'K-Windows'}[mas_activation_method] }}"
+  when: mas_activation_method != 'auto'
+
+- name: Display chosen activation method
+  ansible.builtin.debug:
+    msg: >-
+      Activating {{ ansible_distribution }} via MAS
+      {{ mas_switch }} ({{ 'HWID digital license' if mas_switch == 'HWID' else
+                           'TSforge' if mas_switch == 'Z-Windows' else
+                           'Online KMS' }})
+
+- name: Run MAS activation (unattended)
+  ansible.windows.win_shell: >-
+    & ([ScriptBlock]::Create((irm '{{ mas_script_url }}'))) /{{ mas_switch }}
+  # No become: the WinRM user is already admin and the MAS wrapper self-elevates.
+  # (become: true alone breaks on Windows - the default 'sudo' method is
+  #  unsupported by the Windows exec wrapper; runas needs become_user + seclogon.)
+  register: mas_activation_result
+  changed_when: mas_activation_result.rc == 0 and
+                not windows_already_activated
+  timeout: "{{ mas_timeout | int }}"
+
+- name: Show activation output tail
+  ansible.builtin.debug:
+    var: mas_activation_result.stdout_lines[-15:]
+    verbosity: 1
+
+- name: Re-check license after activation
+  ansible.builtin.include_tasks: check.yml
+  when: not windows_already_activated
+
+- name: Confirm activation succeeded
+  ansible.builtin.assert:
+    that:
+      - windows_already_activated | bool
+    fail_msg: >-
+      MAS reported success but the license still shows as not activated.
+      Re-run the role or activate manually:
+      irm {{ mas_script_url }} | iex
+    success_msg: "{{ ansible_distribution }} is activated."
+    quiet: true

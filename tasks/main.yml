@@ -1,0 +1,37 @@
+---
+# tasks file for windows_activate
+
+- name: Gather facts if not already collected
+  ansible.builtin.setup:
+  when: ansible_os_family is not defined
+
+- name: Verify target is Windows
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == 'Windows'
+    fail_msg: >-
+      windows_activate only supports Windows hosts
+      (Windows 10/11 client and Windows Server 2012R2-2025).
+    quiet: true
+
+- name: Validate mas_activation_method
+  ansible.builtin.assert:
+    that:
+      - mas_activation_method in ['auto', 'hwid', 'tsforge', 'kms']
+    fail_msg: >-
+      mas_activation_method must be one of: auto, hwid, tsforge, kms
+      (got: {{ mas_activation_method }})
+    quiet: true
+
+- name: Check current activation state
+  ansible.builtin.include_tasks: check.yml
+
+- name: Run activation
+  ansible.builtin.include_tasks: activate.yml
+  when: not windows_already_activated or not mas_skip_if_activated | bool
+
+- name: Reboot after activation
+  ansible.windows.win_reboot:
+    reboot_timeout: "{{ mas_timeout }}"
+  # Only reboot when this run actually changed licensing - keeps re-runs no-op.
+  when: mas_reboot | bool and mas_activation_result.changed | default(false)

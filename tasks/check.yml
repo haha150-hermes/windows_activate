@@ -1,0 +1,29 @@
+---
+# Check whether the Windows edition is already activated (has a installed license
+# with a partial product key). Purely read-only.
+- name: Query license status of the Windows edition
+  ansible.windows.win_shell: |
+    $lic = Get-CimInstance -ClassName SoftwareLicensingProduct -Filter "PartialProductKey IS NOT NULL" |
+      Where-Object { $_.Name -like 'Windows*' -and $_.ApplicationID -eq '55c92734-d682-4d71-983e-d6ec3f16059f' }
+    if ($lic -and ($lic | Where-Object { $_.LicenseStatus -eq 1 })) {
+      'ACTIVATED'
+    } else {
+      'NOT_ACTIVATED'
+    }
+  register: windows_license_check
+  changed_when: false
+  timeout: "{{ mas_timeout | int }}"
+
+- name: Record activation state
+  ansible.builtin.set_fact:
+    windows_already_activated: "{{ (windows_license_check.stdout | trim) == 'ACTIVATED' }}"
+    windows_is_server: "{{ 'Server' in ansible_distribution or
+                           ('Windows Server' in (ansible_distribution | default(''))) }}"
+
+- name: Report current state
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }}: {{ ansible_distribution }} {{ ansible_distribution_version }}
+      is {{ 'already activated - skipping' if
+            (windows_already_activated and mas_skip_if_activated | bool) else
+            'not activated - will activate' }}
