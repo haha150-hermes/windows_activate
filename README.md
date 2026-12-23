@@ -43,13 +43,13 @@ facts Ansible already collected.
 ### Via Ansible Galaxy
 
 ```
-ludus ansible role add haha150.windows_activate
+ludus ansible role add haha150-hermes.windows_activate
 ```
 
 ### From this repo
 
 ```
-git clone https://github.com/haha150/windows_activate.git
+git clone https://github.com/haha150-hermes/windows_activate.git
 ludus ansible role add -d ./windows_activate
 ```
 
@@ -66,19 +66,19 @@ ludus:
     vlan: 10
     ip_last_octet: 11
     roles:
-      - haha150.windows_activate
+      - haha150-hermes.windows_activate
     role_vars:
       mas_activation_method: tsforge
 ```
 
 > The role string must match `ludus ansible roles list` output: use
-> `haha150.windows_activate` if added from Galaxy, or `windows_activate`
+> `haha150-hermes.windows_activate` if added from Galaxy, or `windows_activate`
 > if added by cloning this repo.
 
 Deploy only this role against existing VMs:
 
 ```
-ludus range deploy -t user-defined-roles --only-roles haha150.windows_activate
+ludus range deploy -t user-defined-roles --only-roles haha150-hermes.windows_activate
 ```
 
 ## Usage (plain playbook)
@@ -87,7 +87,7 @@ ludus range deploy -t user-defined-roles --only-roles haha150.windows_activate
 ---
 - hosts: windows
   roles:
-    - role: haha150.windows_activate
+    - role: haha150-hermes.windows_activate
       mas_activation_method: tsforge
 ```
 

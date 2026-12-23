@@ -3,9 +3,9 @@ dependencies: []
 
 galaxy_info:
   role_name: windows_activate
-  author: haha150
+  author: haha150-hermes
   description: Activate Windows 10/11 and Windows Server with Microsoft Activation Scripts (massgrave.dev), unattended.
-  company: haha150
+  company: haha150-hermes
   license: MIT
   min_ansible_version: "2.14"
 
