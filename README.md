@@ -106,4 +106,4 @@ when the host is already activated; re-running a converged range is a no-op.
 
 ## License
 
-GPL-3.0-only — see [LICENSE](LICENSE). MAS itself: [massgrave.dev](https://massgrave.dev).
+MIT — see [LICENSE](LICENSE). MAS itself: [massgrave.dev](https://massgrave.dev).

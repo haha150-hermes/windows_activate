@@ -6,7 +6,7 @@ galaxy_info:
   author: haha150
   description: Activate Windows 10/11 and Windows Server with Microsoft Activation Scripts (massgrave.dev), unattended.
   company: haha150
-  license: GPL-3.0-only
+  license: MIT
   min_ansible_version: "2.14"
 
   platforms:
