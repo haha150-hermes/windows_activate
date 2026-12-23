@@ -1,0 +1,6 @@
+---
+# Role dependencies for lint-time and install-time resolution.
+# galaxy-importer installs these before running ansible-lint on import;
+# end users can also use this file: ansible-galaxy role install -r requirements.yml
+collections:
+  - name: ansible.windows
