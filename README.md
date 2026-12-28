@@ -100,6 +100,7 @@ ludus range deploy -t user-defined-roles --only-roles haha150-hermes.windows_act
 | `mas_skip_if_activated` | `true`                           | Skip hosts whose Windows edition already reports licensed           |
 | `mas_reboot`            | `false`                          | Reboot the host after activation                                    |
 | `mas_timeout`           | `900`                            | Timeout in seconds for the MAS run / reboot                         |
+| `mas_defender_toggle`   | `true`                           | Best-effort pause of Defender real-time protection during activation (never fails the run) |
 
 Idempotency: the role queries `SoftwareLicensingProduct` first and changes nothing
 when the host is already activated; re-running a converged range is a no-op.

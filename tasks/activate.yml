@@ -40,6 +40,40 @@
         type: dword
       register: mas_token_fix
 
+    - name: Snapshot Defender state (best effort)
+      when: mas_defender_toggle | bool
+      ansible.windows.win_shell: >
+        $s = Get-MpComputerStatus
+        'rtp={0}' -f $s.RealTimeProtectionEnabled
+        'tamper={0}' -f ($s.TamperProtection -eq 2)
+      register: mas_defender_state
+      failed_when: false
+      changed_when: false
+
+    - name: Parse Defender snapshot
+      when: mas_defender_toggle | bool and mas_defender_state.rc | default(1) == 0
+      vars:
+        rtp_line: "{{ (mas_defender_state.stdout_lines | select('match', 'rtp=')) | first | default('rtp=False') }}"
+        tamper_line: "{{ (mas_defender_state.stdout_lines | select('match', 'tamper=')) | first | default('tamper=False') }}"
+      ansible.builtin.set_fact:
+        mas_defender_rtp_was_on: "{{ rtp_line is match('rtp=True') }}"
+        mas_defender_tamper_was_on: "{{ tamper_line is match('tamper=True') }}"
+
+    - name: Disable Defender Tamper Protection (best effort)
+      when: mas_defender_toggle | bool and mas_defender_tamper_was_on | default(false)
+      ansible.windows.win_shell: >
+        Set-MpPreference -DisableTamperProtection $true
+      register: mas_tamper_disabled
+      failed_when: false
+      changed_when: mas_tamper_disabled.rc == 0
+
+    - name: Disable Defender real-time protection during activation
+      when: mas_defender_toggle | bool and mas_defender_rtp_was_on | default(false)
+      ansible.windows.win_shell: Set-MpPreference -DisableRealtimeMonitoring $true
+      register: mas_defender_disabled
+      failed_when: false
+      changed_when: mas_defender_disabled.rc == 0
+
     - name: Write MAS runner script
       ansible.windows.win_copy:
         content: |
@@ -106,6 +140,19 @@
           irm {{ mas_script_url }} | iex
 
   always:
+    - name: Restore Defender real-time protection (best effort)
+      ansible.windows.win_shell: Set-MpPreference -DisableRealtimeMonitoring $false
+      when: mas_defender_rtp_was_on | default(false)
+      failed_when: false
+      changed_when: true
+
+    - name: Restore Defender Tamper Protection (best effort)
+      ansible.windows.win_shell: Set-MpPreference -DisableTamperProtection $false
+      when: mas_defender_tamper_was_on | default(false)
+      failed_when: false
+      changed_when: true
+      # Tamper restore runs last: TP re-enable can immediately reassert RTP anyway.
+
     - name: Remove the scheduled task
       ansible.windows.win_shell: >
         Unregister-ScheduledTask -TaskName 'MAS_Activate' -Confirm:$false
