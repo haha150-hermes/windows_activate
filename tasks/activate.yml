@@ -42,7 +42,7 @@
 
     - name: Snapshot Defender state (best effort)
       when: mas_defender_toggle | bool
-      ansible.windows.win_shell: >
+      ansible.windows.win_shell: |
         $s = Get-MpComputerStatus
         'rtp={0}' -f $s.RealTimeProtectionEnabled
         'tamper={0}' -f ($s.TamperProtection -eq 2)
