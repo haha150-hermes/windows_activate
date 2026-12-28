@@ -1,6 +1,11 @@
 ---
 # Resolve the MAS switch and run activation unattended.
 # Any switch passed to the MAS wrapper skips its interactive menu.
+#
+# Elevation: WinRM sessions have a non-interactive, often UAC-filtered token, so
+# MAS's own Start-Process -Verb RunAs self-elevation fails there
+# (CreateProcessW Access denied 0x5). Instead we run MAS via a one-shot
+# scheduled task as SYSTEM - always a full token, no UAC prompt, WinRM-safe.
 
 - name: Resolve MAS switch (auto mode)
   ansible.builtin.set_fact:
@@ -21,21 +26,48 @@
                            'TSforge' if mas_switch == 'Z-Windows' else
                            'Online KMS' }})
 
-- name: Run MAS activation (unattended)
-  ansible.windows.win_shell: >-
-    & ([ScriptBlock]::Create((irm '{{ mas_script_url }}'))) /{{ mas_switch }}
-  # No become: the WinRM user is already admin and the MAS wrapper self-elevates.
-  # (become: true alone breaks on Windows - the default 'sudo' method is
-  #  unsupported by the Windows exec wrapper; runas needs become_user + seclogon.)
-  register: mas_activation_result
-  changed_when: mas_activation_result.rc == 0 and
-                not windows_already_activated
-  timeout: "{{ mas_timeout | int }}"
+- name: Run MAS activation via elevated scheduled task
+  block:
+    - name: Create, run and await SYSTEM scheduled task for MAS
+      ansible.windows.win_shell: |
+        $ErrorActionPreference = 'Stop'
+        $task = 'MAS_Activate'
+        $log  = 'C:\Windows\Temp\mas_activation_out.txt'
+        $cmd  = "& ([ScriptBlock]::Create((irm '{{ mas_script_url }}'))) /{{ mas_switch }} *> '$log'"
+        schtasks /Create /TN $task /SC ONCE /ST 23:59 /RU SYSTEM /RL HIGHEST /F /TR "powershell -NoProfile -ExecutionPolicy Bypass -Command $cmd" | Out-Null
+        schtasks /Run /TN $task | Out-Null
+        $deadline = (Get-Date).AddSeconds({{ mas_timeout | int }})
+        do {
+          Start-Sleep -Seconds 5
+          $state = (schtasks /Query /TN $task /FO LIST | Select-String 'Status:').ToString()
+          $running = $state -match 'Running'
+        } while ($running -and ((Get-Date) -lt $deadline))
+        if ($running) { throw "MAS task still running after {{ mas_timeout }}s timeout" }
+        $result = (schtasks /Query /TN $task /V /FO LIST | Select-String 'Last Result:').ToString()
+        $code = [int]($result -replace '^.*Last Result:\s*', '')
+        if (Test-Path $log) { Get-Content $log }
+        exit $code
+      register: mas_activation_result
+      changed_when: mas_activation_result.rc == 0 and
+                    not windows_already_activated
+      failed_when: mas_activation_result.rc != 0
+      timeout: "{{ mas_timeout | int }}"
 
-- name: Show activation output tail
-  ansible.builtin.debug:
-    var: mas_activation_result.stdout_lines[-15:]
-    verbosity: 1
+  rescue:
+    - name: Report activation failure details
+      ansible.builtin.fail:
+        msg: >-
+          MAS activation failed (rc {{ mas_activation_result.rc | default('?') }}).
+          stdout: {{ mas_activation_result.stdout_lines | default([]) | join(' | ') }}
+          stderr: {{ mas_activation_result.stderr | default('none') }}
+          Retry the role, or run manually on the host (elevated):
+          irm {{ mas_script_url }} | iex
+
+  always:
+    - name: Remove the one-shot scheduled task
+      ansible.windows.win_shell: schtasks /Delete /TN MAS_Activate /F
+      failed_when: false
+      changed_when: true
 
 - name: Re-check license after activation
   ansible.builtin.include_tasks: check.yml
