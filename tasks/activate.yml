@@ -32,21 +32,33 @@
 
 - name: Run MAS activation via SYSTEM scheduled task
   block:
+    - name: Allow unfiltered admin token for network logons (WinRM UAC workaround)
+      ansible.windows.win_regedit:
+        path: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
+        name: LocalAccountTokenFilterPolicy
+        data: 1
+        type: dword
+      register: mas_token_fix
+
     - name: Write MAS runner script
-      ansible.windows.win_shell: |
-        @'
-        $ErrorActionPreference = 'Continue'
-        $log = 'C:\Windows\Temp\mas_activation_out.txt'
-        Start-Transcript -Path $log -Force | Out-Null
-        try {
-          & ([scriptblock]::Create((irm '{{ mas_script_url }}'))) /{{ mas_switch }}
-        } catch {
-          $_ | Out-String
-        }
-        Stop-Transcript | Out-Null
-        '@ | Set-Content -Path 'C:\Windows\Temp\mas_run.ps1' -Encoding ASCII
-        Remove-Item 'C:\Windows\Temp\mas_activation_out.txt' -ErrorAction SilentlyContinue
-      changed_when: true
+      ansible.windows.win_copy:
+        content: |
+          $ErrorActionPreference = 'Continue'
+          $log = 'C:\Windows\Temp\mas_activation_out.txt'
+          Start-Transcript -Path $log -Force | Out-Null
+          try {
+            & ([scriptblock]::Create((irm '{{ mas_script_url }}'))) /{{ mas_switch }}
+          } catch {
+            $_ | Out-String
+          }
+          Stop-Transcript | Out-Null
+        dest: C:\Windows\Temp\mas_run.ps1
+      register: mas_runner_write
+
+    - name: Reset transcript log
+      ansible.windows.win_file:
+        path: C:\Windows\Temp\mas_activation_out.txt
+        state: absent
 
     - name: Register, run and await the scheduled task
       ansible.windows.win_shell: |
