@@ -40,6 +40,23 @@
         type: dword
       register: mas_token_fix
 
+    - name: Pause Defender real-time protection (best effort)
+      when: mas_defender_toggle | bool
+      block:
+        - name: Check whether Defender is the active AV
+          ansible.windows.win_shell: >
+            (Get-MpComputerStatus).RealTimeProtectionEnabled
+          register: mas_defender_status
+          failed_when: false
+          changed_when: false
+
+        - name: Disable Defender real-time protection during activation
+          ansible.windows.win_shell: Set-MpPreference -DisableRealtimeMonitoring $true
+          when: mas_defender_status.stdout | trim | bool
+          register: mas_defender_disabled
+          failed_when: false
+          changed_when: mas_defender_disabled.rc == 0
+
     - name: Write MAS runner script
       ansible.windows.win_copy:
         content: |
@@ -106,6 +123,15 @@
           irm {{ mas_script_url }} | iex
 
   always:
+    - name: Restore Defender real-time protection (best effort)
+      ansible.windows.win_shell: >
+        if ((Get-MpComputerStatus).RealTimeProtectionEnabled -eq $false) {
+          Set-MpPreference -DisableRealtimeMonitoring $false
+        }
+      when: mas_defender_toggle | bool and mas_defender_status.stdout | default('') | trim | bool
+      failed_when: false
+      changed_when: true
+
     - name: Remove the scheduled task
       ansible.windows.win_shell: >
         Unregister-ScheduledTask -TaskName 'MAS_Activate' -Confirm:$false
