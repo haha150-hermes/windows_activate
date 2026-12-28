@@ -51,7 +51,7 @@
       changed_when: false
 
     - name: Parse Defender snapshot
-      when: mas_defender_toggle | bool and mas_defender_state.rc | default(1) == 0
+      when: mas_defender_toggle | bool
       vars:
         rtp_line: "{{ (mas_defender_state.stdout_lines | select('match', 'rtp=')) | first | default('rtp=False') }}"
         tamper_line: "{{ (mas_defender_state.stdout_lines | select('match', 'tamper=')) | first | default('tamper=False') }}"
